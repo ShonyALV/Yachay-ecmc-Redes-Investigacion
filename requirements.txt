@@ -1,0 +1,17 @@
+pandas
+numpy
+scikit-learn
+scipy
+networkx
+python-igraph
+leidenalg
+python-louvain
+matplotlib
+seaborn
+openpyxl
+requests
+python-dotenv
+python-pptx
+jupyter
+nbconvert
+ipykernel
