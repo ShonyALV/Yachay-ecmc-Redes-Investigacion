@@ -1,0 +1,16 @@
+,a,b,Docente A,Dpto. A,Docente B,Dpto. B,coseno,Vecinos comunes G1,Interdepartamental
+1,D23,D44,Cristhian Sebastian Heredia Freire,Matemáticas,Luis Bladismir Ruiz Leal,Matemáticas,0.5190517225683311,3,No
+2,D04,D19,Eusebio Alberto Ariza Garcia,Matemáticas,Hugo Miguel Fernandes Campos,Matemáticas,0.4815746051574692,3,No
+3,D07,D27,Juan Pablo Astudillo Leon,Computación,Cristhian René Iza Paredes,Computación,0.4613347827709505,3,No
+4,D29,D32,Hugo Leiva,Matemáticas,Juan Ricardo Mayorga Zambrano,Matemáticas,0.3632869695234955,5,No
+5,D19,D21,Hugo Miguel Fernandes Campos,Matemáticas,Rodolfo Gallo Fonseca,Matemáticas,0.35942163957687784,5,No
+6,D29,D33,Hugo Leiva,Matemáticas,Leonardo Paúl Medina Espinosa,Matemáticas,0.3523457181266236,5,No
+7,D21,D44,Rodolfo Gallo Fonseca,Matemáticas,Luis Bladismir Ruiz Leal,Matemáticas,0.32886898243007967,5,No
+8,D38,D40,Diego Hernan Peluffo Ordoñez,Computación,Israel Gustavo Pineda Arias,Computación,0.32780516660407205,6,No
+9,D29,D42,Hugo Leiva,Matemáticas,Paola Nathaly Quiloango Chimarro,Matemáticas,0.3212477183260031,5,No
+10,D20,D38,Rigoberto Salomon Fonseca Delgado,Computación,Diego Hernan Peluffo Ordoñez,Computación,0.3105574452525525,7,No
+11,D28,D44,Oswaldo José Larreal Barreto,Matemáticas,Luis Bladismir Ruiz Leal,Matemáticas,0.2964573353286013,3,No
+12,D14,D26,Zenaida Natividad Castillo Marrero,Computación,Saba Rafael Infante Quirpa,Matemáticas,0.29441171708973124,5,Sí
+13,D21,D33,Rodolfo Gallo Fonseca,Matemáticas,Leonardo Paúl Medina Espinosa,Matemáticas,0.292617839588473,6,No
+14,D22,D35,Jonathan Mauricio Guallpa Caguana,Desarrollo Humano,Jefferson Alexander Moreno Guaicha,Desarrollo Humano,0.2922427374866073,1,No
+15,D38,D49,Diego Hernan Peluffo Ordoñez,Computación,Christian Andrés Tirado Espín,Desarrollo Humano,0.29151108490347544,3,Sí
