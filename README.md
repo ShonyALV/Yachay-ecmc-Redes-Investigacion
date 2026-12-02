@@ -45,8 +45,9 @@ jupyter nbconvert --to notebook --execute --inplace notebooks/proyecto_ecmc.ipyn
 # 5. (Opcional) Regenerar solo el dashboard desde los resultados guardados
 python -m src.export
 
-# 6. Diapositivas
+# 6. Diapositivas (versión técnica y versión para público no técnico)
 python slides/build_slides.py
+python slides/build_slides_publico.py
 ```
 
 **Dashboard:** abre `dashboard/index.html` con doble clic (no necesita servidor; carga D3 v7.9.0 desde cdnjs). Admite enlaces directos como `index.html#rob:10:light` (vista, % eliminado y tema) o `index.html#red:D07` (ficha de un docente).
@@ -74,7 +75,8 @@ src/
 notebooks/proyecto_ecmc.ipynb   análisis completo, ejecutado y comentado (secciones 1–8)
 figures/             PNG para las diapositivas (incluye capturas del dashboard)
 dashboard/           index.html + data.js (D3.js)
-slides/              build_slides.py, presentacion_ecmc.pptx y presentacion_ecmc.pdf
+slides/              estilo.py (estilo común), build_slides.py → presentacion_ecmc.pptx/.pdf (técnica),
+                     build_slides_publico.py → presentacion_ecmc_publico.pptx/.pdf (público no técnico)
 ```
 
 ## Decisiones metodológicas clave
