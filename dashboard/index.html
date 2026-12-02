@@ -52,10 +52,30 @@ main{padding:18px 24px;max-width:1500px;margin:0 auto}
 .controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin-bottom:12px}
 .controls label{display:flex;flex-direction:column;font-size:12px;color:var(--text-2);gap:3px}
 select,input[type=range]{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:7px;padding:5px 8px}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px}
-@media (max-width:980px){.grid2{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) clamp(500px,40vw,620px);gap:16px}
 svg{display:block;max-width:100%}
 .netbox{position:relative;border:1px solid var(--border);border-radius:10px;background:var(--surface);overflow:hidden}
+/* La vista de red ocupa exactamente la ventana (sin scroll de página) */
+@media (min-width:1101px) and (min-height:600px){
+  body.fit{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  body.fit main{flex:1;min-height:0;width:100%;padding-top:12px;padding-bottom:12px}
+  body.fit #v-red.on{height:100%}
+  body.fit #v-red .grid2{height:100%}
+  body.fit #v-red .grid2>.card{min-height:0;display:flex;flex-direction:column}
+  body.fit #net{flex:1;min-height:0}
+  body.fit #ficha{overflow:auto}
+}
+@media (max-width:1100px){.grid2{grid-template-columns:1fr}}
+.nlabel{font-size:10.5px;fill:var(--text);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.fcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media (max-width:700px){.fcols{grid-template-columns:1fr}}
+.ficha table{font-size:12px}
+.ficha table td,.ficha table th{white-space:normal;padding:3px 5px}
+.ficha .feat td.l{white-space:nowrap}
+.ficha .cent td,.ficha .cent th{padding:3px 3px}
+body.fit #ficha{overflow-x:hidden}
+.ficha .sim td.l{word-break:break-word}
+.ficha .sim .dep{display:block;color:var(--text-2);font-size:11px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--text-2);margin-top:8px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.18);opacity:0;transition:opacity .1s;z-index:20;max-width:280px}
@@ -80,7 +100,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
 a.link{color:var(--accent);cursor:pointer;text-decoration:none}
 </style>
 </head>
-<body>
+<body class="fit">
 <header>
   <div>
     <h1>Red de investigación de la ECMC — Yachay Tech</h1>
@@ -108,6 +128,8 @@ a.link{color:var(--accent);cursor:pointer;text-decoration:none}
           <label>Grafo<select id="r-graph">
             <option value="G1">G1 · Temático</option><option value="G2">G2 · Editorial</option>
             <option value="G3">G3 · Colaboración externa</option><option value="G_real">Coautoría interna</option></select></label>
+          <label>Departamento<select id="r-dep">
+            <option value="all">Todos</option><option>Matemáticas</option><option>Computación</option><option>Desarrollo Humano</option></select></label>
           <label>Color<select id="r-color">
             <option value="dep">Departamento</option><option value="cluster">Clúster (E2)</option>
             <option value="Louvain">Comunidad Louvain</option><option value="Leiden">Comunidad Leiden</option></select></label>
@@ -115,6 +137,7 @@ a.link{color:var(--accent);cursor:pointer;text-decoration:none}
             <option value="degree">Grado ponderado</option><option value="betweenness">Betweenness</option>
             <option value="closeness">Closeness</option><option value="eigenvector">Eigenvector</option>
             <option value="pagerank">PageRank</option><option value="clustering">Clustering local</option></select></label>
+          <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="r-names" checked> Nombres</label>
           <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="r-pot"> Colaboraciones potenciales</label>
         </div>
         <div class="netbox" id="net"></div>
@@ -214,6 +237,7 @@ d3.selectAll("#nav button[data-v]").on("click", function(){ go(this.dataset.v); 
 function go(v){
   d3.selectAll("#nav button[data-v]").classed("on", function(){ return this.dataset.v===v; });
   d3.selectAll(".view").classed("on", false); d3.select("#v-"+v).classed("on", true);
+  d3.select("body").classed("fit", v==="red");
   if(views[v]) views[v]();
 }
 let theme = null; try{ theme = localStorage.getItem("ecmc-theme"); }catch(e){}
@@ -242,23 +266,41 @@ function drawLegend(sel, items){ d3.select(sel).selectAll("span").data(items).jo
 
 // ---------- 1. red ----------
 const net = {sel:null, sim:null, pos:{}};
-function netSize(){ const w = document.getElementById("net").clientWidth || 800; return [w, Math.max(420, Math.min(640, w*0.68))]; }
+function netSize(){
+  const el = document.getElementById("net"), w = el.clientWidth || 800;
+  const fit = getComputedStyle(el).flexGrow === "1"; // modo "cabe en la ventana"
+  return [w, fit ? Math.max(300, el.clientHeight) : Math.max(420, Math.min(640, w*0.68))];
+}
+const LABEL_FONT = 10.5, LABEL_PX = 12; // tamaño de letra y alto de caja de los nombres, en píxeles de pantalla
+// Nombre corto para la etiqueta: primer nombre + primer apellido
+const SEG_NOMBRE = new Set(["José","Jose","Andrés","María","Pablo","Miguel","Angel"]);
+function shortName(full){
+  const t = full.split(" ");
+  if(t.length >= 4) return `${t[0]} ${t[2]}`;
+  if(t.length === 3) return SEG_NOMBRE.has(t[1]) ? `${t[0]} ${t[2]}` : `${t[0]} ${t[1]}`;
+  return full;
+}
 function drawNet(){
   const g = d3.select("#r-graph").property("value"), cm = d3.select("#r-color").property("value"), sz = d3.select("#r-size").property("value");
-  const pot = d3.select("#r-pot").property("checked");
-  const [W,H] = netSize();
+  const pot = d3.select("#r-pot").property("checked"), dep = d3.select("#r-dep").property("value"), names = d3.select("#r-names").property("checked");
   const box = d3.select("#net"); box.selectAll("*").remove();
+  const [W,H] = netSize();
   const svg = box.append("svg").attr("viewBox",[0,0,W,H]).attr("width",W).attr("height",H);
   const root = svg.append("g");
-  svg.call(d3.zoom().scaleExtent([0.3,5]).on("zoom", e => root.attr("transform", e.transform)));
-  const nodes = D.nodos.map(n => ({...n, x: net.pos[n.id]?.x ?? W/2+(Math.random()-.5)*200, y: net.pos[n.id]?.y ?? H/2+(Math.random()-.5)*200}));
+  let zk = 1; // nivel de zoom actual
+  svg.call(d3.zoom().scaleExtent([0.3,5]).on("zoom", e => {
+    root.attr("transform", e.transform);
+    if(e.transform.k !== zk){ zk = e.transform.k; placeLabels(); }
+  }));
+  const nodes = D.nodos.filter(n => dep==="all" || n.departamento===dep)
+    .map(n => ({...n, x: net.pos[n.id]?.x ?? W/2+(Math.random()-.5)*200, y: net.pos[n.id]?.y ?? H/2+(Math.random()-.5)*200}));
   const nm = Object.fromEntries(nodes.map(n=>[n.id,n]));
-  const links = D.aristas[g].map(e => ({source:e.s, target:e.t, w:e.w}));
+  const links = D.aristas[g].filter(e => nm[e.s] && nm[e.t]).map(e => ({source:e.s, target:e.t, w:e.w}));
   const wmax = d3.max(links, l=>l.w) || 1;
   const vals = nodes.map(n=>n.centralidades[g][sz] || 0);
   const r = d3.scaleSqrt().domain([0, d3.max(vals)||1]).range([4, 17]);
   const col = colorFn(cm, g); drawLegend("#r-legend", col.legend);
-  const potLinks = pot ? D.colaboraciones.map(c=>({source:c.a, target:c.b, c})) : [];
+  const potLinks = pot ? D.colaboraciones.filter(c => nm[c.a] && nm[c.b]).map(c=>({source:c.a, target:c.b, c})) : [];
   const deg = d3.rollup(links.flatMap(l=>[l.source,l.target]), v=>v.length, d=>d);
 
   const fresh = !nodes.every(n => net.pos[n.id]);
@@ -271,8 +313,8 @@ function drawNet(){
   if(fresh){
     for(let i=0;i<400;i++) sim.tick();
     // ajustar al lienzo conservando proporciones
-    const ex = d3.extent(nodes,n=>n.x), ey = d3.extent(nodes,n=>n.y), pad = 30;
-    const k = Math.min((W-2*pad)/((ex[1]-ex[0])||1), (H-2*pad)/((ey[1]-ey[0])||1));
+    const ex = d3.extent(nodes,n=>n.x), ey = d3.extent(nodes,n=>n.y), pad = 30, padX = 70; // margen lateral para las etiquetas
+    const k = Math.min((W-2*padX)/((ex[1]-ex[0])||1), (H-2*pad)/((ey[1]-ey[0])||1));
     const cx = (ex[0]+ex[1])/2, cy = (ey[0]+ey[1])/2;
     nodes.forEach(n => { n.x = W/2+(n.x-cx)*k; n.y = H/2+(n.y-cy)*k; net.pos[n.id] = {x:n.x, y:n.y}; });
   }
@@ -291,9 +333,30 @@ function drawNet(){
     .on("click",(ev,n)=>{ net.sel=n.id; ficha(n.id); highlight(); })
     .call(d3.drag().on("start",(ev,d)=>{ if(!ev.active) sim.alphaTarget(0.15).restart(); d.fx=d.x; d.fy=d.y; })
       .on("drag",(ev,d)=>{ d.fx=ev.x; d.fy=ev.y; }).on("end",(ev,d)=>{ if(!ev.active) sim.alphaTarget(0); d.fx=null; d.fy=null; }));
+  const rad = n => r(n.centralidades[g][sz]||0);
+  const label = root.append("g").selectAll("text").data(names ? nodes : []).join("text")
+    .attr("class","nlabel").attr("dy","0.35em").text(n => shortName(n.nombre))
+    .each(function(n){ n._tw = this.getComputedTextLength(); }); // ancho a tamaño base (zoom 1)
+  // Colocación voraz: primero el docente seleccionado, luego sus vecinos y después el resto por centralidad;
+  // un nombre se muestra solo si no se superpone con otro ya colocado. El texto mantiene su tamaño en
+  // pantalla, así que al hacer zoom caben (y aparecen) más nombres.
+  let nbSel = null;
+  function placeLabels(){
+    if(!names) return;
+    const k = zk, h = LABEL_PX/k, m = 1/k, prio = n => n.id===net.sel ? 1e9 : (nbSel && nbSel.has(n.id) ? 1e6 : 0) + (n.centralidades[g][sz]||0);
+    const placed = [], show = new Set();
+    nodes.slice().sort((a,b)=>prio(b)-prio(a)).forEach(n => {
+      const b = {x0:n.x+rad(n)+3/k, y0:n.y-h/2, x1:n.x+rad(n)+3/k+n._tw/k, y1:n.y+h/2};
+      if(n.id===net.sel || !placed.some(p => b.x0<p.x1+m && b.x1>p.x0-m && b.y0<p.y1+m && b.y1>p.y0-m)){ placed.push(b); show.add(n.id); }
+    });
+    label.attr("display", n=>show.has(n.id)?null:"none").attr("x",n=>n.x+rad(n)+3/k).attr("y",n=>n.y)
+      .style("font-size",(LABEL_FONT/k)+"px").style("stroke-width",(3/k)+"px");
+  }
   function highlight(){
-    if(!net.sel){ node.attr("opacity",1); link.attr("stroke-opacity",0.5); return; }
+    if(!net.sel || !nm[net.sel]){ nbSel = null; node.attr("opacity",1).attr("stroke",css('--surface')); link.attr("stroke-opacity",0.5); label.attr("opacity",1).attr("font-weight",null); placeLabels(); return; }
     const nb = new Set([net.sel]); links.forEach(l=>{ if(l.source.id===net.sel) nb.add(l.target.id); if(l.target.id===net.sel) nb.add(l.source.id); });
+    nbSel = nb; placeLabels();
+    label.attr("opacity", n=>nb.has(n.id)?1:0.2).attr("font-weight", n=>n.id===net.sel?700:null);
     node.attr("opacity", n=>nb.has(n.id)?1:0.25).attr("stroke", n=>n.id===net.sel?css('--text'):css('--surface'));
     link.attr("stroke-opacity", l=>(l.source.id===net.sel||l.target.id===net.sel)?0.9:0.12);
   }
@@ -302,13 +365,24 @@ function drawNet(){
     link.attr("x1",l=>l.source.x).attr("y1",l=>l.source.y).attr("x2",l=>l.target.x).attr("y2",l=>l.target.y);
     plink.attr("x1",l=>nm[l.source].x).attr("y1",l=>nm[l.source].y).attr("x2",l=>nm[l.target].x).attr("y2",l=>nm[l.target].y);
     node.attr("cx",n=>n.x).attr("cy",n=>n.y);
+    placeLabels();
   });
   sim.on("end", () => nodes.forEach(n => net.pos[n.id] = {x:n.x, y:n.y}));
   sim.on("tick")(); highlight();
   net.highlight = highlight;
 }
-d3.selectAll("#r-graph,#r-color,#r-size,#r-pot").on("change", () => { if(d3.select("#r-graph").property("value")!==net.lastG){ net.pos={}; net.lastG=d3.select("#r-graph").property("value"); } drawNet(); });
-net.lastG = "G1";
+const netKey = () => d3.select("#r-graph").property("value") + "|" + d3.select("#r-dep").property("value");
+d3.selectAll("#r-graph,#r-dep,#r-color,#r-size,#r-pot,#r-names").on("change", () => { if(netKey()!==net.lastG){ net.pos={}; net.lastG=netKey(); } drawNet(); });
+net.lastG = "G1|all";
+
+// Abre la ficha de un docente; si el filtro de departamento lo oculta, vuelve a "Todos" para que se vea en la red.
+function selectDocente(id){
+  const dep = d3.select("#r-dep").property("value");
+  net.sel = id; ficha(id);
+  if(dep !== "all" && byId[id].departamento !== dep){
+    d3.select("#r-dep").property("value","all"); net.pos = {}; net.lastG = netKey(); drawNet();
+  } else net.highlight && net.highlight();
+}
 
 // ---------- 2. ficha ----------
 function ficha(id){
@@ -317,24 +391,26 @@ function ficha(id){
   el.append("div").attr("class","meta").html(`${n.departamento} · ID ${n.id}`);
   el.append("div").html(`<span class="chip">Clúster: ${n.cluster_nombre}</span>` +
     ["G1","G2","G_real"].map(g=>`<span class="chip">Louvain ${g}: ${n.comunidades["Louvain "+g]+1}</span><span class="chip">Leiden ${g}: ${n.comunidades["Leiden "+g]+1}</span>`).join(""));
-  el.append("h4").style("margin","14px 0 4px").style("font-size","13px").text("Domain features");
-  const t = el.append("table");
+  const cols = el.append("div").attr("class","fcols"), c1 = cols.append("div"), c2 = cols.append("div");
+  c1.append("h4").style("margin","14px 0 4px").style("font-size","13px").text("Domain features");
+  const t = c1.append("table").attr("class","feat");
   Object.entries(n.features).forEach(([k,v]) => {
     const mx = d3.max(D.nodos, d=>d.features[k]) || 1;
     const tr = t.append("tr");
     tr.append("td").attr("class","l").text(FEAT_LBL[k]||k);
     tr.append("td").text(v==null?"—":(Number.isInteger(v)?v:fmt2(v)));
-    tr.append("td").style("width","40%").append("div").attr("class","bar").append("span").style("width", (100*(v||0)/mx)+"%");
+    tr.append("td").style("width","30%").append("div").attr("class","bar").append("span").style("width", (100*(v||0)/mx)+"%");
   });
-  el.append("h4").style("margin","14px 0 4px").style("font-size","13px").text("Centralidades");
-  const ct = el.append("table"); const ms = ["degree","betweenness","closeness","eigenvector","pagerank","clustering"];
-  ct.append("tr").html(`<th class="l">Medida</th>${["G1","G2","G3","G_real"].map(g=>`<th>${g}</th>`).join("")}`);
+  c2.append("h4").style("margin","14px 0 4px").style("font-size","13px").text("Centralidades");
+  const ct = c2.append("table").attr("class","cent");const ms = ["degree","betweenness","closeness","eigenvector","pagerank","clustering"];
+  ct.append("tr").html(`<th class="l">Medida</th>${["G1","G2","G3","G_real"].map(g=>`<th>${g==="G_real"?"Coaut.":g}</th>`).join("")}`);
   ms.forEach(m => ct.append("tr").html(`<td class="l">${m}</td>${["G1","G2","G3","G_real"].map(g=>`<td>${fmt(n.centralidades[g][m]||0)}</td>`).join("")}`));
-  el.append("h4").style("margin","14px 0 4px").style("font-size","13px").text("5 docentes más similares (coseno temático, G1)");
-  const st = el.append("table");
+  c2.append("h4").style("margin","14px 0 4px").style("font-size","13px").text("5 docentes más similares (coseno temático, G1)");
+  const st = c2.append("table").attr("class","sim");
+  st.append("tr").html(`<th class="l">Docente</th><th>Coseno</th>`);
   n.similares.forEach(s => {
-    const tr = st.append("tr").attr("class","click").on("click",()=>{ net.sel=s.id; ficha(s.id); net.highlight && net.highlight(); });
-    tr.append("td").attr("class","l").html(`<a class="link">${s.nombre}</a>`); tr.append("td").text(byId[s.id].departamento); tr.append("td").text(fmt(s.sim));
+    const tr = st.append("tr").attr("class","click").on("click",()=>selectDocente(s.id));
+    tr.append("td").attr("class","l").html(`<a class="link">${s.nombre}</a><span class="dep">${byId[s.id].departamento}</span>`); tr.append("td").text(fmt(s.sim));
   });
 }
 
@@ -477,7 +553,7 @@ function drawCol(){
   const cols = ["#","Docente A","Dpto. A","Docente B","Dpto. B","coseno","Vecinos comunes G1","Interdepartamental"];
   t.append("tr").selectAll("th").data(cols).join("th").attr("class",(d,i)=>i>0&&i<5?"l":null).text(d=>d==="coseno"?"Coseno temático":d);
   D.colaboraciones.forEach((c,i) => {
-    const tr = t.append("tr").attr("class","click").on("click",()=>{ d3.select("#r-graph").property("value","G1"); d3.select("#r-pot").property("checked",true); net.lastG="G1"; net.sel=c.a; go("red"); ficha(c.a); net.highlight&&net.highlight(); });
+    const tr = t.append("tr").attr("class","click").on("click",()=>{ if(netKey()!=="G1|all") net.pos={}; d3.select("#r-graph").property("value","G1"); d3.select("#r-dep").property("value","all"); d3.select("#r-pot").property("checked",true); net.lastG="G1|all"; net.sel=c.a; go("red"); ficha(c.a); net.highlight&&net.highlight(); });
     tr.append("td").text(i+1);
     ["Docente A","Dpto. A","Docente B","Dpto. B"].forEach(k=>tr.append("td").attr("class","l").text(c[k]));
     tr.append("td").text(fmt(c.coseno)); tr.append("td").text(c["Vecinos comunes G1"]);
