@@ -12,7 +12,9 @@ from .data import FIGURES, SEED
 PALETA = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 GRIS = "#b0b0b0"
 COLOR_DEP = {"Matemáticas": PALETA[0], "Computación": PALETA[1], "Desarrollo Humano": PALETA[2]}
-COLOR_EST = {"grado": PALETA[7], "betweenness": PALETA[6], "aleatorio": "#666666"}
+COLOR_EST = {"grado": PALETA[7], "betweenness": PALETA[6], "betweenness_pond": PALETA[3], "aleatorio": "#666666"}
+ETIQ_EST = {"aleatorio": "Aleatorio", "grado": "Grado", "betweenness": "Betweenness",
+            "betweenness_pond": "Betweenness ponderada"}
 SEQ = "Blues"
 
 
@@ -86,9 +88,12 @@ def leyenda(ax, cmap: dict, titulo: str = "", loc="lower left"):
 def curvas_robustez(curvas: pd.DataFrame, metrica: str, grafos: list[str], titulo: str):
     fig, axes = plt.subplots(1, len(grafos), figsize=(4.2 * len(grafos), 3.6), sharey=True)
     for ax, g in zip(np.atleast_1d(axes), grafos):
-        for est in ["aleatorio", "grado", "betweenness"]:
+        for est in ["aleatorio", "grado", "betweenness", "betweenness_pond"]:
             c = curvas[(curvas.grafo == g) & (curvas.estrategia == est)]
-            ax.plot(c.frac_eliminada * 100, c[metrica], color=COLOR_EST[est], lw=2, label=est.capitalize())
+            if c.empty:
+                continue
+            ax.plot(c.frac_eliminada * 100, c[metrica], color=COLOR_EST[est], lw=2, label=ETIQ_EST[est],
+                    ls="--" if est == "betweenness_pond" else "-")
             if est == "aleatorio" and f"{metrica}_sd" in c:
                 ax.fill_between(c.frac_eliminada * 100, c[metrica] - c[f"{metrica}_sd"],
                                 c[metrica] + c[f"{metrica}_sd"], color=COLOR_EST[est], alpha=0.18, lw=0)

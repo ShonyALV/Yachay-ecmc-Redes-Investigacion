@@ -180,7 +180,7 @@ a.link{color:var(--accent);cursor:pointer;text-decoration:none}
     <div class="row">
       <div class="card">
         <h2>Curvas de robustez</h2>
-        <p class="note">Ataques con recálculo de la centralidad tras cada eliminación; la línea aleatoria es la media de 100 ejecuciones y la banda, ± 1 desviación estándar.</p>
+        <p class="note">Ataques con recálculo de la centralidad tras cada eliminación; la línea aleatoria es la media de 100 ejecuciones y la banda, ± 1 desviación estándar. <b>Betweenness</b> (sin ponderar) cuenta saltos: elimina a quien mantiene la red conectada. <b>Betweenness ponderada</b> mide los caminos por distancia (1/n.º de coautorías en G_real; 1 − similitud en G1 y G2), como en la ficha: elimina a quien canaliza las colaboraciones más fuertes.</p>
         <div class="controls">
           <label>Grafo<select id="b-graph"><option>G1</option><option>G2</option><option>G_real</option></select></label>
           <label>Métrica<select id="b-met"><option value="gcc">Fracción en componente gigante</option><option value="eficiencia_rel">Eficiencia global relativa</option><option value="componentes">N.º de componentes</option></select></label>
@@ -192,7 +192,7 @@ a.link{color:var(--accent);cursor:pointer;text-decoration:none}
         <h2>La red degradándose</h2>
         <p class="note">Mueve el control para eliminar docentes en el orden del ataque seleccionado.</p>
         <div class="controls">
-          <label>Ataque<select id="b-est"><option value="betweenness">Betweenness</option><option value="grado">Grado</option></select></label>
+          <label>Ataque<select id="b-est"><option value="betweenness">Betweenness (sin ponderar)</option><option value="betweenness_pond">Betweenness ponderada</option><option value="grado">Grado</option></select></label>
           <label style="flex:1;min-width:200px">% eliminado: <b id="b-pct">0 %</b><input type="range" id="b-slider" min="0" max="50" step="1" value="0"></label>
         </div>
         <div class="netbox" id="degr"></div>
@@ -477,8 +477,9 @@ function drawNMI(){
 }
 
 // ---------- 6. robustez ----------
-const EST_COL = () => ({aleatorio:css('--text-2'), grado:css('--s8'), betweenness:css('--s7')});
-const EST_LBL = {aleatorio:"Aleatorio (media ± sd)", grado:"Ataque por grado", betweenness:"Ataque por betweenness"};
+const EST_COL = () => ({aleatorio:css('--text-2'), grado:css('--s8'), betweenness:css('--s7'), betweenness_pond:css('--s4')});
+const EST_LBL = {aleatorio:"Aleatorio (media ± sd)", grado:"Ataque por grado", betweenness:"Ataque por betweenness (sin ponderar)", betweenness_pond:"Ataque por betweenness ponderada"};
+const EST_ORD = ["aleatorio","grado","betweenness","betweenness_pond"];
 function drawRob(){
   const g = d3.select("#b-graph").property("value"), met = d3.select("#b-met").property("value"), R = D.robustez[g], C = EST_COL();
   const box = d3.select("#rob"); box.selectAll("*").remove();
@@ -493,7 +494,7 @@ function drawRob(){
   const ra = R.aleatorio;
   svg.append("path").datum(ra).attr("fill",C.aleatorio).attr("opacity",0.18)
     .attr("d", d3.area().x(d=>x(d.frac_eliminada*100)).y0(d=>y(Math.max(0,d[met]-d[met+"_sd"]))).y1(d=>y(d[met]+d[met+"_sd"])));
-  ["aleatorio","grado","betweenness"].forEach(e => svg.append("path").datum(R[e]).attr("fill","none").attr("stroke",C[e]).attr("stroke-width",2)
+  EST_ORD.filter(e=>R[e]).forEach(e => svg.append("path").datum(R[e]).attr("fill","none").attr("stroke",C[e]).attr("stroke-width",2).attr("stroke-dasharray",e==="betweenness_pond"?"6 3":null)
     .attr("d", d3.line().x(d=>x(d.frac_eliminada*100)).y(d=>y(d[met]))));
   const pct = +d3.select("#b-slider").property("value");
   svg.append("line").attr("x1",x(pct)).attr("x2",x(pct)).attr("y1",m.t).attr("y2",H-m.b).attr("stroke",css('--text')).attr("stroke-dasharray","3 3").attr("opacity",0.6);
@@ -502,11 +503,11 @@ function drawRob(){
   svg.append("rect").attr("x",m.l).attr("y",m.t).attr("width",W-m.l-m.r).attr("height",H-m.t-m.b).attr("fill","transparent")
     .on("mousemove",ev=>{ const [mx]=d3.pointer(ev); const p=x.invert(mx); const i=d3.minIndex(ra,d=>Math.abs(d.frac_eliminada*100-p));
       cross.style("display",null).select("line").attr("x1",x(ra[i].frac_eliminada*100)).attr("x2",x(ra[i].frac_eliminada*100));
-      showTip(ev, `<b>${d3.format(".0%")(ra[i].frac_eliminada)} eliminado</b>` + ["aleatorio","grado","betweenness"].map(e=>`${EST_LBL[e]}: ${fmt(R[e][i][met])}${e==="aleatorio"?" ± "+fmt(R[e][i][met+"_sd"]):""}`).join("<br>")); })
+      showTip(ev, `<b>${d3.format(".0%")(ra[i].frac_eliminada)} eliminado</b>` + EST_ORD.filter(e=>R[e]).map(e=>`${EST_LBL[e]}: ${fmt(R[e][i][met])}${e==="aleatorio"?" ± "+fmt(R[e][i][met+"_sd"]):""}`).join("<br>")); })
     .on("mouseleave",()=>{ cross.style("display","none"); hideTip(); });
   drawLegend("#b-legend", Object.keys(EST_LBL).map(e=>[EST_LBL[e], C[e]]));
   const Rr = D.R.filter(r=>r.Grafo===g);
-  d3.select("#b-R").html("Índice R de Schneider (hasta el 50 %): " + Rr.map(r=>`<b>${r.Estrategia}</b> ${fmt(r.R)}${r.R_sd?" ± "+fmt(r.R_sd):""}`).join(" · "));
+  d3.select("#b-R").html("Índice R de Schneider (hasta el 50 %): " + Rr.map(r=>`<b>${(EST_LBL[r.Estrategia]||r.Estrategia).replace(/^Ataque por /,"").replace(/ \(media ± sd\)/,"")}</b> ${fmt(r.R)}${r.R_sd?" ± "+fmt(r.R_sd):""}`).join(" · "));
 }
 const degr = {pos:{}, g:null};
 function drawDegr(){

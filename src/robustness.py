@@ -1,4 +1,11 @@
-"""Robustez de redes (FASE 7): ataques dirigidos y fallos aleatorios."""
+"""Robustez de redes (FASE 7): ataques dirigidos y fallos aleatorios.
+
+Estrategias de ataque:
+- "grado": grado sin ponderar (n.º de vecinos).
+- "betweenness": betweenness topológica (sin pesos; cada arista mide 1 salto).
+- "betweenness_pond": betweenness ponderada con el atributo `distance` de la arista
+  (1 − similitud en G1/G2/G3; 1 / n.º de coautorías en G_real), la misma que muestra la ficha.
+"""
 from __future__ import annotations
 
 import networkx as nx
@@ -6,6 +13,8 @@ import numpy as np
 import pandas as pd
 
 from .data import SEED
+
+ATAQUES = ["grado", "betweenness", "betweenness_pond"]
 
 
 def _metricas(H: nx.Graph, n0: int, ef0: float) -> dict:
@@ -22,6 +31,8 @@ def _siguiente(H: nx.Graph, estrategia: str, rng: np.random.Generator):
         c = dict(H.degree())
     elif estrategia == "betweenness":
         c = nx.betweenness_centrality(H)
+    elif estrategia == "betweenness_pond":
+        c = nx.betweenness_centrality(H, weight="distance")
     else:
         nodos = list(H.nodes())
         return nodos[rng.integers(len(nodos))]
@@ -55,7 +66,7 @@ def indice_R(curva: pd.DataFrame, n0: int) -> float:
 def robustez(grafos: dict[str, nx.Graph], n_random: int = 100, frac: float = 0.5):
     curvas, ordenes, Rs = [], {}, []
     for gname, G in grafos.items():
-        for est in ["grado", "betweenness"]:
+        for est in ATAQUES:
             c, o = simular(G, est, frac)
             curvas.append(c.assign(grafo=gname, estrategia=est, run=0))
             ordenes[(gname, est)] = o
