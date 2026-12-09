@@ -41,6 +41,26 @@ def construir(R: dict) -> dict:
     info = R["docentes"].set_index("ID docente")
     nodos = []
     S1 = R["sim"]["G1"]
+    # Centralidades recalculadas sobre el SUBGRAFO INDUCIDO de cada departamento. En el dashboard,
+    # al filtrar por departamento solo se dibujan las aristas internas a ese departamento; usar estas
+    # centralidades para el tamaño del nodo hace que el tamaño refleje las aristas visibles (un docente
+    # cuyos coautores son de otro departamento aparece sin aristas y, coherentemente, pequeño).
+    from .graphs import centralidades as _centralidades
+    _dep_of = info["Departamento"].to_dict()
+    cent_dep = {g: {} for g in R["grafos"]}
+    for g, G in R["grafos"].items():
+        for d in set(_dep_of.values()):
+            sub = G.subgraph([u for u in G.nodes() if _dep_of.get(u) == d])
+            if sub.number_of_nodes() <= 1:
+                for u in sub.nodes():
+                    cent_dep[g][u] = {m: 0.0 for m in
+                                      ("degree", "betweenness", "closeness",
+                                       "eigenvector", "pagerank", "clustering")}
+                continue
+            # prefijo sin "_" para poder recortarlo igual que arriba (g="G_real" sí tiene "_")
+            dfc = _centralidades(sub, "m").set_index("ID docente")
+            for u in sub.nodes():
+                cent_dep[g][u] = {c.split("_", 1)[1]: dfc.loc[u, c] for c in dfc.columns}
     for i, did in enumerate(ids):
         top = np.argsort(-S1[i])[:5]
         cent = {}
@@ -55,6 +75,7 @@ def construir(R: dict) -> dict:
             "comunidades": {k: int(v.loc[did]) for k, v in R["particiones"].items()},
             "features": {c: f.loc[did, c] for c in R["domain_cols"]},
             "centralidades": cent,
+            "cent_dep": {g: cent_dep[g].get(did, {}) for g in R["grafos"]},
             "similares": [{"id": ids[j], "nombre": info.loc[ids[j], "Nombre de presentación"],
                            "sim": S1[i, j]} for j in top],
         })

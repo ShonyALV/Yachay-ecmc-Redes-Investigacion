@@ -297,8 +297,19 @@ function drawNet(){
   const nm = Object.fromEntries(nodes.map(n=>[n.id,n]));
   const links = D.aristas[g].filter(e => nm[e.s] && nm[e.t]).map(e => ({source:e.s, target:e.t, w:e.w}));
   const wmax = d3.max(links, l=>l.w) || 1;
-  const vals = nodes.map(n=>n.centralidades[g][sz] || 0);
-  const r = d3.scaleSqrt().domain([0, d3.max(vals)||1]).range([4, 17]);
+  // Cuando se filtra por departamento, el tamaño usa la centralidad recalculada SOBRE EL SUBGRAFO
+  // INDUCIDO de ese departamento (cent_dep), para que coincida con las aristas visibles: un nodo
+  // cuyos coautores son de otro departamento aparece sin aristas y, coherentemente, pequeño.
+  const szVal = n => ((dep==="all" ? n.centralidades : (n.cent_dep||n.centralidades))[g][sz]) || 0;
+  const vals = nodes.map(szVal);
+  // El radio se escala al rango REAL [min,max] de la métrica elegida (no [0,max]): así el
+  // menos central del view queda en el radio mínimo y el más central en el máximo, con gradiente
+  // visible. Con [0,max] las métricas cuyo mínimo está lejos de 0 (p.ej. closeness) amontonaban
+  // todos los nodos en la parte alta del rango y se veían casi iguales.
+  const rext = d3.extent(vals);
+  const r = rext[0] === rext[1]
+    ? () => 7                                                     // todos con el mismo valor → tamaño uniforme
+    : d3.scaleSqrt().domain(rext).range([4, 18]).clamp(true);
   const col = colorFn(cm, g); drawLegend("#r-legend", col.legend);
   const potLinks = pot ? D.colaboraciones.filter(c => nm[c.a] && nm[c.b]).map(c=>({source:c.a, target:c.b, c})) : [];
   const deg = d3.rollup(links.flatMap(l=>[l.source,l.target]), v=>v.length, d=>d);
@@ -309,7 +320,7 @@ function drawNet(){
     .force("charge", d3.forceManyBody().strength(-90))
     .force("x", d3.forceX(W/2).strength(n=>deg.get(n.id)?0.04:0.15))
     .force("y", d3.forceY(H/2).strength(n=>deg.get(n.id)?0.04:0.15))
-    .force("collide", d3.forceCollide(n=>r(n.centralidades[g][sz]||0)+2)).stop();
+    .force("collide", d3.forceCollide(n=>r(szVal(n))+2)).stop();
   if(fresh){
     for(let i=0;i<400;i++) sim.tick();
     // ajustar al lienzo conservando proporciones
@@ -327,13 +338,13 @@ function drawNet(){
     .attr("stroke", css('--s8')).attr("stroke-width",2.2).attr("stroke-dasharray","5 4")
     .on("mousemove",(ev,d)=>showTip(ev,`<b>Colaboración potencial</b>${d.c["Docente A"]} ↔ ${d.c["Docente B"]}<br>coseno temático ${fmt(d.c.coseno)}${d.c.Interdepartamental==="Sí"?"<br>Interdepartamental":""}`)).on("mouseleave",hideTip);
   const node = root.append("g").selectAll("circle").data(nodes).join("circle")
-    .attr("r", n=>r(n.centralidades[g][sz]||0)).attr("fill", col.f).attr("stroke", css('--surface')).attr("stroke-width",2).style("cursor","pointer")
-    .on("mousemove",(ev,n)=>showTip(ev,`<b>${n.nombre}</b>${n.departamento} · ${n.cluster_nombre}<br>${d3.select("#r-size option:checked").text()} (${g}): ${fmt(n.centralidades[g][sz]||0)}<br>Obras: ${n.features.n_obras} · h-index: ${n.features.h_index}`))
+    .attr("r", n=>r(szVal(n))).attr("fill", col.f).attr("stroke", css('--surface')).attr("stroke-width",2).style("cursor","pointer")
+    .on("mousemove",(ev,n)=>showTip(ev,`<b>${n.nombre}</b>${n.departamento} · ${n.cluster_nombre}<br>${d3.select("#r-size option:checked").text()} (${g}${dep==="all"?"":" · solo "+dep}): ${fmt(szVal(n))}<br>Obras: ${n.features.n_obras} · h-index: ${n.features.h_index}`))
     .on("mouseleave",hideTip)
     .on("click",(ev,n)=>{ net.sel=n.id; ficha(n.id); highlight(); })
     .call(d3.drag().on("start",(ev,d)=>{ if(!ev.active) sim.alphaTarget(0.15).restart(); d.fx=d.x; d.fy=d.y; })
       .on("drag",(ev,d)=>{ d.fx=ev.x; d.fy=ev.y; }).on("end",(ev,d)=>{ if(!ev.active) sim.alphaTarget(0); d.fx=null; d.fy=null; }));
-  const rad = n => r(n.centralidades[g][sz]||0);
+  const rad = n => r(szVal(n));
   const label = root.append("g").selectAll("text").data(names ? nodes : []).join("text")
     .attr("class","nlabel").attr("dy","0.35em").text(n => shortName(n.nombre))
     .each(function(n){ n._tw = this.getComputedTextLength(); }); // ancho a tamaño base (zoom 1)
@@ -343,7 +354,7 @@ function drawNet(){
   let nbSel = null;
   function placeLabels(){
     if(!names) return;
-    const k = zk, h = LABEL_PX/k, m = 1/k, prio = n => n.id===net.sel ? 1e9 : (nbSel && nbSel.has(n.id) ? 1e6 : 0) + (n.centralidades[g][sz]||0);
+    const k = zk, h = LABEL_PX/k, m = 1/k, prio = n => n.id===net.sel ? 1e9 : (nbSel && nbSel.has(n.id) ? 1e6 : 0) + szVal(n);
     const placed = [], show = new Set();
     nodes.slice().sort((a,b)=>prio(b)-prio(a)).forEach(n => {
       const b = {x0:n.x+rad(n)+3/k, y0:n.y-h/2, x1:n.x+rad(n)+3/k+n._tw/k, y1:n.y+h/2};
