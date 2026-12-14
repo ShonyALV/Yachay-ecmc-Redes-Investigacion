@@ -54,6 +54,7 @@ python slides/build_slides_publico.py
 
 Pestañas con filtros en vivo (cuartil SJR, afiliación Yachay, área), calculados en el navegador por `dashboard/analisis.js` (reproduce exactamente los grafos y el ataque de `src/graphs.py` y `src/robustness.py`):
 
+- **Red interactiva → «Filtrar por producción»**: reconstruye la red temática o de coautoría solo con las obras del filtro (cuartil, afiliación, rango de años); el tamaño del nodo es el n.º de obras y el botón ▶ anima la red año a año (producción acumulada).
 - **Producción por año** (`#prod`): obras por año apiladas por cuartil o por afiliación, indicadores, detalle por año y docentes con más obras.
 - **Robustez → ¿Quién sostiene la red de un área?**: reconstruye la red temática (G1) o de coautoría con los docentes del área y las obras filtradas, y elimina paso a paso al de mayor betweenness (botón ▶ Reproducir).
 - **Colaboraciones potenciales**: filtro por áreas; muestra solo pares dentro de las áreas elegidas o pares de esas áreas con cualquier otra (nunca dos docentes de áreas no seleccionadas).

@@ -8,9 +8,10 @@ const CUARTILES = ["Q1","Q2","Q3","Q4","SC"];
 
 const TIPOS = {art: ["Artículo","Artículo de revisión"], cap: ["Capítulo","Libro"], acta: ["Acta de congreso"]};
 
-// Filtro f = {qs:Set de cuartiles | null, yach:"all"|"si"|"no", tipo:"all"|"art"|"cap"|"acta"}
+// Filtro f = {qs:Set de cuartiles | null, yach:"all"|"si"|"no", tipo:"all"|"art"|"cap"|"acta", anios:[desde, hasta] | null}
 function pasaObra(o, f){
   if(f.qs && !f.qs.has(o.q)) return false;
+  if(f.anios && (o.y < f.anios[0] || o.y > f.anios[1])) return false;
   if(f.tipo && f.tipo !== "all" && !TIPOS[f.tipo].includes(o.t)) return false;
   return true;
 }
