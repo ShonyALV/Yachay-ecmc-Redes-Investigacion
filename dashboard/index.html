@@ -6,6 +6,7 @@
 <title>Red ECMC Yachay</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="data.js"></script>
+<script src="analisis.js"></script>
 <style>
 :root{
   color-scheme:light;
@@ -98,6 +99,19 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
 .row{display:flex;gap:16px;flex-wrap:wrap}.row>.card{flex:1 1 420px}
 .stat{font-size:22px;font-weight:650}
 a.link{color:var(--accent);cursor:pointer;text-decoration:none}
+.checks{display:flex;flex-direction:column;font-size:12px;color:var(--text-2);gap:3px}
+.checks>div{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;padding:5px 8px;color:var(--text);font-size:13px}
+.checks>div label{display:flex;flex-direction:row;align-items:center;gap:4px;color:var(--text);font-size:13px;cursor:pointer}
+.btn{font:inherit;font-size:12px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:5px 10px;cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+.btn.mini{padding:1px 7px;font-size:11.5px}
+.kpirow{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 12px}
+.kpirow>div{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 14px;min-width:130px}
+.kpirow b{display:block;font-size:20px;font-weight:650}.kpirow span{color:var(--text-2);font-size:12px}
+.grid2r{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+@media (max-width:1100px){.grid2r{grid-template-columns:1fr}}
+tr.dim td{opacity:.38} tr.cur td{background:var(--surface-2);font-weight:600}
+tfoot td{font-weight:650;border-top:2px solid var(--border)}
 </style>
 </head>
 <body class="fit">
@@ -110,6 +124,7 @@ a.link{color:var(--accent);cursor:pointer;text-decoration:none}
 </header>
 <nav id="nav">
   <button data-v="red" class="on">Red interactiva</button>
+  <button data-v="prod">Producción por año</button>
   <button data-v="pca">Espacio PCA</button>
   <button data-v="exp">Experimentos</button>
   <button data-v="nmi">Comunidades vs clústeres</button>
@@ -144,6 +159,21 @@ a.link{color:var(--accent);cursor:pointer;text-decoration:none}
         <div class="legend" id="r-legend"></div>
       </div>
       <div class="card ficha" id="ficha"><div class="empty">Selecciona un docente en la red para ver su ficha.</div></div>
+    </div>
+  </section>
+
+  <!-- Producción por año -->
+  <section class="view" id="v-prod">
+    <div class="card">
+      <h2>Producción científica por año (2014–2026)</h2>
+      <p class="note">Obras formales de la Escuela por año de análisis. Cada obra se cuenta una sola vez aunque la firmen varios docentes. Una obra es <b>«con afiliación Yachay»</b> si al menos un docente del área seleccionada la firma como Yachay Tech. El cuartil es el SJR de la revista o fuente. <b>2026 es un año parcial</b> (corte 26/11/2026).</p>
+      <div class="controls" id="pr-ctrl"></div>
+      <div class="kpirow" id="pr-kpis"></div>
+      <div id="prodchart"></div><div class="legend" id="pr-legend"></div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <div class="card"><h2>Detalle por año</h2><p class="note">Misma selección que el gráfico.</p><div class="tablewrap" id="pr-tab"></div></div>
+      <div class="card"><h2>Docentes con más obras en esta selección</h2><p class="note">Haz clic en un docente para abrir su ficha en la red.</p><div class="tablewrap" id="pr-doc"></div></div>
     </div>
   </section>
 
@@ -199,6 +229,22 @@ a.link{color:var(--accent);cursor:pointer;text-decoration:none}
         <div class="small" id="b-removed" style="margin-top:8px"></div>
       </div>
     </div>
+    <div class="card" style="margin-top:16px">
+      <h2>¿Quién sostiene la red de un área? Ataque por betweenness con filtros</h2>
+      <p class="note">La red se reconstruye en vivo solo con los docentes del área y las obras que cumplen los filtros (con <b>afiliación Yachay</b>, cada docente aporta solo las obras que firmó como Yachay Tech). <b>Temática (G1)</b>: une a cada docente con sus 5 más parecidos por temas de investigación. <b>Coautoría</b>: une a quienes han publicado juntos. En cada paso se elimina al docente con mayor betweenness (recalculada) hasta que no quedan conexiones.</p>
+      <div class="controls" id="rf-ctrl"></div>
+      <div class="controls">
+        <label>Red<select id="rf-graph"><option value="G1">Temática (G1)</option><option value="G_real">Coautoría interna</option></select></label>
+        <label>Ataque<select id="rf-est"><option value="betweenness">Betweenness (sin ponderar)</option><option value="betweenness_pond">Betweenness ponderada</option></select></label>
+        <label style="flex:1;min-width:220px">Docentes eliminados: <b id="rf-k">0</b><input type="range" id="rf-slider" min="0" max="1" step="1" value="0"></label>
+        <button class="btn" id="rf-play">▶ Reproducir</button>
+      </div>
+      <div class="grid2r">
+        <div><div class="netbox" id="rf-net"></div><div class="legend" id="rf-legend"></div></div>
+        <div><div id="rf-curve"></div><div class="tablewrap" id="rf-tab" style="max-height:330px"></div></div>
+      </div>
+      <div id="rf-sum" style="margin-top:10px;font-size:13px"></div>
+    </div>
   </section>
 
   <!-- 7: Colaboraciones -->
@@ -206,6 +252,14 @@ a.link{color:var(--accent);cursor:pointer;text-decoration:none}
     <div class="card">
       <h2>Colaboraciones potenciales no realizadas</h2>
       <p class="note" id="c-note"></p>
+      <div class="controls">
+        <div class="checks"><span>Áreas</span><div id="c-areas"></div></div>
+        <label>Pares mostrados<select id="c-modo">
+          <option value="dentro">Solo entre docentes de las áreas seleccionadas</option>
+          <option value="mixto">Áreas seleccionadas con docentes de cualquier área</option></select></label>
+        <label>Cantidad<select id="c-n"><option value="15">Top 15</option><option value="30">Top 30</option><option value="50">Top 50</option><option value="9999">Todos</option></select></label>
+      </div>
+      <div class="small" id="c-count" style="margin-bottom:8px"></div>
       <div class="tablewrap" id="col"></div>
     </div>
   </section>
@@ -266,6 +320,7 @@ function drawLegend(sel, items){ d3.select(sel).selectAll("span").data(items).jo
 
 // ---------- 1. red ----------
 const net = {sel:null, sim:null, pos:{}};
+const colState = {lista:null}; // pares potenciales visibles en la pestaña de colaboraciones (se dibujan en la red)
 function netSize(){
   const el = document.getElementById("net"), w = el.clientWidth || 800;
   const fit = getComputedStyle(el).flexGrow === "1"; // modo "cabe en la ventana"
@@ -300,7 +355,7 @@ function drawNet(){
   const vals = nodes.map(n=>n.centralidades[g][sz] || 0);
   const r = d3.scaleSqrt().domain([0, d3.max(vals)||1]).range([4, 17]);
   const col = colorFn(cm, g); drawLegend("#r-legend", col.legend);
-  const potLinks = pot ? D.colaboraciones.filter(c => nm[c.a] && nm[c.b]).map(c=>({source:c.a, target:c.b, c})) : [];
+  const potLinks = pot ? (colState.lista || D.colaboraciones).filter(c => nm[c.a] && nm[c.b]).map(c=>({source:c.a, target:c.b, c})) : [];
   const deg = d3.rollup(links.flatMap(l=>[l.source,l.target]), v=>v.length, d=>d);
 
   const fresh = !nodes.every(n => net.pos[n.id]);
@@ -413,6 +468,104 @@ function ficha(id){
     tr.append("td").attr("class","l").html(`<a class="link">${s.nombre}</a><span class="dep">${byId[s.id].departamento}</span>`); tr.append("td").text(fmt(s.sim));
   });
 }
+
+// ---------- filtros compartidos (área, cuartil, afiliación, tipo) ----------
+const AN = window.ECMC_AN;
+const Q_LBL = {Q1:"Q1",Q2:"Q2",Q3:"Q3",Q4:"Q4",SC:"Sin cuartil"};
+const Y_LBL = {si:"Con afiliación Yachay", no:"Sin afiliación Yachay"};
+function filtroCtrl(sel, pre, onChange, {area="all", tipo=false}={}){
+  d3.select(sel).html(
+    `<label>Área<select id="${pre}-area"><option value="all">Toda la Escuela</option>${DEPS.map(d=>`<option${d===area?" selected":""}>${d}</option>`).join("")}</select></label>`+
+    `<div class="checks"><span>Cuartil SJR <button class="btn mini" data-q="all">Todos</button> <button class="btn mini" data-q="Q1,Q2">Solo Q1–Q2</button></span><div id="${pre}-qs">${AN.CUARTILES.map(q=>`<label><input type="checkbox" value="${q}" checked>${Q_LBL[q]}</label>`).join("")}</div></div>`+
+    `<label>Afiliación<select id="${pre}-yach"><option value="all">Todas las obras</option><option value="si">Con afiliación Yachay</option><option value="no">Sin afiliación Yachay</option></select></label>`+
+    (tipo ? `<label>Tipo de obra<select id="${pre}-tipo"><option value="all">Todos</option><option value="art">Artículos</option><option value="cap">Capítulos y libros</option><option value="acta">Actas de congreso</option></select></label>` : ""));
+  d3.selectAll(`${sel} select, ${sel} input`).on("change", onChange);
+  d3.selectAll(`${sel} button[data-q]`).on("click", function(){
+    const qs = this.dataset.q==="all" ? AN.CUARTILES : this.dataset.q.split(",");
+    d3.selectAll(`#${pre}-qs input`).property("checked", function(){ return qs.includes(this.value); }); onChange(); });
+}
+function leerFiltro(pre){
+  const qs = new Set(d3.selectAll(`#${pre}-qs input`).nodes().filter(n=>n.checked).map(n=>n.value));
+  const tipoEl = document.getElementById(pre+"-tipo");
+  return {area: d3.select(`#${pre}-area`).property("value"),
+          f: {qs, yach: d3.select(`#${pre}-yach`).property("value"), tipo: tipoEl ? tipoEl.value : "all"}};
+}
+function idsArea(area){ return area==="all" ? null : new Set(D.nodos.filter(n=>n.departamento===area).map(n=>n.id)); }
+function describeFiltro({area,f}){
+  const q = f.qs.size===AN.CUARTILES.length ? "todos los cuartiles" : f.qs.size ? [...f.qs].map(q=>Q_LBL[q]).join(", ") : "ningún cuartil";
+  return `${area==="all"?"Toda la Escuela":area} · ${q} · ${f.yach==="all"?"todas las obras":Y_LBL[f.yach].replace(/^C|^S/, c=>c.toLowerCase())}`;
+}
+
+// ---------- producción por año ----------
+const ANIOS = d3.range(2014, 2027);
+const pctf = d3.format(".0%");
+function colorProd(modo){
+  if(modo==="q") return {keys: AN.CUARTILES, lbl: Q_LBL, c: {Q1:css('--s3'), Q2:css('--s1'), Q3:css('--s4'), Q4:css('--s2'), SC:css('--gray')}};
+  return {keys:["si","no"], lbl: Y_LBL, c: {si:css('--s1'), no:css('--s2')}};
+}
+function drawProd(){
+  const sel = leerFiltro("pr"), {area, f} = sel, ids = idsArea(area), modo = d3.select("#pr-color").property("value");
+  const obs = AN.obrasFiltradas(D.obras, f, ids);
+  const cat = modo==="q" ? (o=>o.q) : (o=>AN.yachayObra(o, ids) ? "si" : "no");
+  const C = colorProd(modo);
+  const rows = ANIOS.map(y => { const r = {y, total:0}; C.keys.forEach(k=>r[k]=0); return r; });
+  const byY = new Map(rows.map(r=>[r.y,r]));
+  obs.forEach(o => { const r = byY.get(o.y); if(!r) return; r[cat(o)]++; r.total++; });
+  // KPIs
+  const n = obs.length, q12 = obs.filter(o=>o.q==="Q1"||o.q==="Q2").length, ya = obs.filter(o=>AN.yachayObra(o, ids)).length;
+  const pico = rows.reduce((a,b)=>b.total>a.total?b:a, rows[0]);
+  const docs = new Set(obs.flatMap(o=>o.d.map(d=>d[0]).filter(d=>!ids||ids.has(d))));
+  const k5a = d3.sum(rows.filter(r=>r.y>=2016&&r.y<=2020), r=>r.total), k5b = d3.sum(rows.filter(r=>r.y>=2021&&r.y<=2025), r=>r.total);
+  d3.select("#pr-kpis").html([
+    [n, "obras en la selección"],
+    [n ? pctf(q12/n) : "—", "en revistas Q1–Q2"],
+    [n ? pctf(ya/n) : "—", "con afiliación Yachay"],
+    [pico.total ? `${pico.y}` : "—", `año con más obras (${pico.total})`],
+    [k5a ? (k5b/k5a>=1?"+":"")+pctf(k5b/k5a-1) : "—", "2021–2025 frente a 2016–2020"],
+    [docs.size, "docentes con obras"]].map(d=>`<div><b>${d[0]}</b><span>${d[1]}</span></div>`).join(""));
+  // gráfico de barras apiladas
+  const box = d3.select("#prodchart"); box.selectAll("*").remove();
+  const W = Math.min(box.node().clientWidth || 900, 1400), H = 360, m = {t:22,r:16,b:34,l:44};
+  const svg = box.append("svg").attr("viewBox",[0,0,W,H]).attr("width",W).attr("height",H);
+  const x = d3.scaleBand().domain(ANIOS).range([m.l, W-m.r]).padding(0.22);
+  const y = d3.scaleLinear().domain([0, Math.max(5, d3.max(rows, r=>r.total))]).nice().range([H-m.b, m.t]);
+  svg.append("g").attr("class","axis gridl").attr("transform",`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(-(W-m.l-m.r)));
+  svg.append("g").attr("class","axis").attr("transform",`translate(0,${H-m.b})`).call(d3.axisBottom(x).tickFormat(d=>d===2026?"2026*":d));
+  svg.append("text").attr("transform",`translate(12,${(H-m.b+m.t)/2}) rotate(-90)`).attr("text-anchor","middle").attr("fill",css('--text-2')).attr("font-size",12).text("N.º de obras");
+  const series = d3.stack().keys(C.keys)(rows);
+  const tipHtml = r => `<b>${r.y}${r.y===2026?" (parcial, corte 26/11)":""}: ${r.total} obras</b>` + C.keys.filter(k=>r[k]).map(k=>`${C.lbl[k]}: ${r[k]} (${pctf(r[k]/r.total)})`).join("<br>");
+  svg.append("g").selectAll("g").data(series).join("g").attr("fill", s=>C.c[s.key])
+    .selectAll("rect").data(s=>s).join("rect")
+    .attr("x", d=>x(d.data.y)).attr("width", x.bandwidth()).attr("y", d=>y(d[1])).attr("height", d=>Math.max(0, y(d[0])-y(d[1])))
+    .attr("opacity", d=>d.data.y===2026?0.6:1).attr("stroke", css('--surface')).attr("stroke-width", 0.8)
+    .on("mousemove",(ev,d)=>showTip(ev, tipHtml(d.data))).on("mouseleave", hideTip);
+  svg.append("g").selectAll("text").data(rows).join("text").attr("x", r=>x(r.y)+x.bandwidth()/2).attr("y", r=>y(r.total)-5)
+    .attr("text-anchor","middle").attr("font-size",11.5).attr("font-weight",600).attr("fill",css('--text')).text(r=>r.total||"");
+  drawLegend("#pr-legend", C.keys.map(k=>[C.lbl[k], C.c[k]]).concat([["* 2026: año parcial (corte 26/11/2026)", "transparent"]]));
+  // tabla por año
+  const tb = d3.select("#pr-tab"); tb.html("");
+  const t = tb.append("table");
+  const cols = ["Año","Obras",...AN.CUARTILES.map(q=>Q_LBL[q]),"Con afil. Yachay","% Yachay","% Q1–Q2"];
+  t.append("thead").append("tr").selectAll("th").data(cols).join("th").text(d=>d);
+  const yRows = ANIOS.map(yy => { const os = obs.filter(o=>o.y===yy), qq = d3.rollup(os, v=>v.length, o=>o.q), yc = os.filter(o=>AN.yachayObra(o, ids)).length;
+    return [yy===2026?"2026*":yy, os.length, ...AN.CUARTILES.map(q=>qq.get(q)||0), yc, os.length?pctf(yc/os.length):"—", os.length?pctf(((qq.get("Q1")||0)+(qq.get("Q2")||0))/os.length):"—"]; });
+  const tbody = t.append("tbody");
+  yRows.forEach(r => tbody.append("tr").selectAll("td").data(r).join("td").text(d=>d));
+  const qq = d3.rollup(obs, v=>v.length, o=>o.q);
+  t.append("tfoot").append("tr").selectAll("td").data(["Total", n, ...AN.CUARTILES.map(q=>qq.get(q)||0), ya, n?pctf(ya/n):"—", n?pctf(q12/n):"—"]).join("td").text(d=>d);
+  // docentes
+  const per = d3.rollups(obs.flatMap(o=>o.d.filter(([did])=>!ids||ids.has(did)).map(([did,yf])=>({did, yf, q:o.q}))), v=>({n:v.length, q12:v.filter(x=>x.q==="Q1"||x.q==="Q2").length, ya:v.filter(x=>x.yf===1).length}), x=>x.did)
+    .sort((a,b)=>b[1].n-a[1].n || d3.ascending(byId[a[0]].nombre, byId[b[0]].nombre)).slice(0, 15);
+  const db = d3.select("#pr-doc"); db.html("");
+  const td = db.append("table");
+  td.append("tr").html(`<th class="l">Docente</th><th class="l">Departamento</th><th>Obras</th><th>Q1–Q2</th><th>Firmadas como Yachay</th>`);
+  per.forEach(([did,v]) => { const tr = td.append("tr").attr("class","click").on("click",()=>{ go("red"); selectDocente(did); });
+    tr.html(`<td class="l"><a class="link">${byId[did].nombre}</a></td><td class="l">${byId[did].departamento}</td><td>${v.n}</td><td>${v.q12}</td><td>${v.ya}</td>`); });
+  if(!per.length) db.append("div").attr("class","empty").text("Ninguna obra cumple los filtros.");
+}
+filtroCtrl("#pr-ctrl", "pr", drawProd, {tipo:true});
+d3.select("#pr-ctrl").append("label").html(`Color por<select id="pr-color"><option value="q">Cuartil</option><option value="yach">Afiliación Yachay</option></select>`)
+  .select("select").on("change", drawProd);
 
 // ---------- 3. PCA ----------
 function drawPCA(){
@@ -547,13 +700,133 @@ function drawDegr(){
 d3.selectAll("#b-graph,#b-met").on("change", drawDegr);
 d3.selectAll("#b-est,#b-slider").on("input change", drawDegr);
 
+// ---------- 6b. robustez con filtros (área, cuartil, afiliación) ----------
+const rf = {key:null, at:null, pos:null, G:null, timer:null};
+const RF_OFF = () => css('--text-2'); // color de los docentes eliminados y de sus conexiones perdidas
+function rfCalcular(){
+  const sel = leerFiltro("rf"), g = d3.select("#rf-graph").property("value"), est = d3.select("#rf-est").property("value");
+  const key = JSON.stringify([sel.area, [...sel.f.qs].sort(), sel.f.yach, g, est]);
+  if(key === rf.key) return false;
+  const ids = idsArea(sel.area), porDoc = AN.obrasPorDocente(D.obras, sel.f, ids);
+  const area = D.nodos.filter(n=>!ids || ids.has(n.id)).map(n=>n.id);
+  const nodos = area.filter(id=>porDoc.has(id));
+  const G = g==="G1" ? AN.grafoTematico(porDoc, nodos) : AN.grafoCoautoria(porDoc, nodos);
+  const geoKey = JSON.stringify([sel.area, [...sel.f.qs].sort(), sel.f.yach, g]);
+  if(geoKey !== rf.geoKey){ rf.pos = null; rf.geoKey = geoKey; }
+  Object.assign(rf, {key, sel, g, est, G, sinObras: area.filter(id=>!porDoc.has(id)), at: AN.ataque(G, est), obras: porDoc});
+  const maxk = rf.at.pasos.length - 1;
+  d3.select("#rf-slider").attr("max", maxk).property("value", 0);
+  return true;
+}
+function rfLayout(W, H){
+  const nodes = rf.G.nodes.map(id=>({id})), links = rf.G.edges.map(e=>({source:e.s, target:e.t}));
+  const deg = d3.rollup(rf.G.edges.flatMap(e=>[e.s,e.t]), v=>v.length, d=>d);
+  const s = d3.forceSimulation(nodes).force("link", d3.forceLink(links).id(d=>d.id).distance(nodes.length>20?40:70))
+    .force("charge", d3.forceManyBody().strength(nodes.length>20?-70:-260))
+    .force("x", d3.forceX(W/2).strength(n=>deg.get(n.id)?0.05:0.2)).force("y", d3.forceY(H/2).strength(n=>deg.get(n.id)?0.05:0.2))
+    .force("collide", d3.forceCollide(14)).stop();
+  for(let i=0;i<500;i++) s.tick();
+  const ex = d3.extent(nodes,d=>d.x), ey = d3.extent(nodes,d=>d.y);
+  const sx = d3.scaleLinear().domain(ex[0]===ex[1]?[ex[0]-1,ex[0]+1]:ex).range([40, W-130]), sy = d3.scaleLinear().domain(ey[0]===ey[1]?[ey[0]-1,ey[0]+1]:ey).range([24, H-24]);
+  rf.pos = Object.fromEntries(nodes.map(n=>[n.id,[sx(n.x), sy(n.y)]]));
+}
+function drawRobF(){
+  rfCalcular();
+  const k = +d3.select("#rf-slider").property("value"), {at, G} = rf, pasos = at.pasos, st = pasos[Math.min(k, pasos.length-1)];
+  d3.select("#rf-k").text(k);
+  const removed = new Map(pasos.slice(1, k+1).map(p=>[p.id, p.paso]));
+  const pal = PAL(), depc = Object.fromEntries(DEPS.map((d,i)=>[d,pal[i]]));
+  // red
+  const box = d3.select("#rf-net"), W = box.node().clientWidth || 600, H = 430;
+  if(!rf.pos || rf.W !== W){ rf.W = W; rfLayout(W, H); }
+  box.selectAll("*").remove();
+  const svg = box.append("svg").attr("viewBox",[0,0,W,H]).attr("width",W).attr("height",H);
+  if(!G.nodes.length){ svg.append("text").attr("x",W/2).attr("y",H/2).attr("text-anchor","middle").attr("fill",css('--text-2')).text("Ningún docente del área tiene obras con estos filtros."); }
+  const P = rf.pos, cg = st.cgSet, vivo = id => !removed.has(id);
+  const wmax = d3.max(G.edges, e=>e.w) || 1;
+  svg.append("g").selectAll("line").data(G.edges).join("line")
+    .attr("x1",e=>P[e.s][0]).attr("y1",e=>P[e.s][1]).attr("x2",e=>P[e.t][0]).attr("y2",e=>P[e.t][1])
+    .attr("stroke", e=>!vivo(e.s)||!vivo(e.t) ? RF_OFF() : (cg.has(e.s) ? css('--edge') : css('--grid')))
+    .attr("stroke-dasharray", e=>!vivo(e.s)||!vivo(e.t) ? "2 4" : null)
+    .attr("stroke-opacity", e=>!vivo(e.s)||!vivo(e.t) ? 0.35 : 0.8)
+    .attr("stroke-width", e=>rf.g==="G_real" ? 1+Math.min(e.w,5)*0.6 : 1+2*e.w/wmax);
+  const nd = svg.append("g").selectAll("g").data(G.nodes).join("g").attr("transform", id=>`translate(${P[id][0]},${P[id][1]})`)
+    .on("mousemove",(ev,id)=>{ const n=byId[id], p=pasos.find(p=>p.id===id);
+      showTip(ev,`<b>${n.nombre}</b>${n.departamento} · ${rf.obras.get(id).length} obras en el filtro<br>${removed.has(id)?`Eliminado en el paso ${removed.get(id)} (betweenness ${fmt(p.btw)})`:(cg.has(id)?"En la componente gigante":"Desconectado de la componente gigante")}`); })
+    .on("mouseleave", hideTip);
+  nd.append("circle").attr("r", id=>removed.has(id)?7:9)
+    .attr("fill", id=>removed.has(id) ? css('--surface') : depc[byId[id].departamento])
+    .attr("stroke", id=>removed.has(id) ? RF_OFF() : css('--surface')).attr("stroke-width", id=>removed.has(id)?2:1.5)
+    .attr("stroke-dasharray", id=>removed.has(id)?"3 2":null)
+    .attr("opacity", id=>removed.has(id) ? 0.9 : (cg.has(id) ? 1 : 0.5));
+  nd.filter(id=>removed.has(id)).append("text").attr("text-anchor","middle").attr("dy","0.35em").attr("font-size",9.5).attr("font-weight",700).attr("fill",RF_OFF()).text(id=>removed.get(id));
+  const showLbl = id => G.nodes.length<=20 || removed.has(id);
+  nd.filter(showLbl).append("text").attr("class","nlabel").attr("x",12).attr("dy","0.35em")
+    .style("font-style", id=>removed.has(id)?"italic":null).style("fill", id=>removed.has(id)?RF_OFF():null)
+    .attr("opacity", id=>removed.has(id)?1:(cg.has(id)?1:0.6))
+    .text(id=>shortName(byId[id].nombre) + (removed.has(id)?" (eliminado)":""));
+  const depsUsados = DEPS.filter(d=>G.nodes.some(id=>byId[id].departamento===d));
+  drawLegend("#rf-legend", depsUsados.map(d=>[d, depc[d]]).concat([["Eliminado (n.º = paso en que sale)", RF_OFF()]]));
+  // curva
+  const cb = d3.select("#rf-curve"); cb.selectAll("*").remove();
+  const CW = cb.node().clientWidth || 420, CH = 190, m = {t:10,r:12,b:34,l:36};
+  const cs = cb.append("svg").attr("viewBox",[0,0,CW,CH]).attr("width",CW).attr("height",CH);
+  const xs = d3.scaleLinear().domain([0, Math.max(1, pasos.length-1)]).range([m.l, CW-m.r]);
+  const ys = d3.scaleLinear().domain([0, Math.max(1, at.n0)]).nice().range([CH-m.b, m.t]);
+  cs.append("g").attr("class","axis gridl").attr("transform",`translate(0,${CH-m.b})`).call(d3.axisBottom(xs).ticks(Math.min(10, pasos.length-1)).tickFormat(d3.format("d")).tickSize(-(CH-m.t-m.b)));
+  cs.append("g").attr("class","axis gridl").attr("transform",`translate(${m.l},0)`).call(d3.axisLeft(ys).ticks(5).tickSize(-(CW-m.l-m.r)));
+  cs.append("text").attr("x",(CW+m.l)/2).attr("y",CH-4).attr("text-anchor","middle").attr("fill",css('--text-2')).attr("font-size",11).text("Docentes eliminados");
+  [["cg",css('--s7'),null],["comps",css('--s2'),"5 3"]].forEach(([kk,c,da]) => {
+    cs.append("path").datum(pasos).attr("fill","none").attr("stroke",c).attr("stroke-width",2).attr("stroke-dasharray",da).attr("d", d3.line().x(p=>xs(p.paso)).y(p=>ys(p[kk])));
+    cs.append("circle").attr("cx",xs(st.paso)).attr("cy",ys(st[kk])).attr("r",4).attr("fill",c); });
+  cs.append("line").attr("x1",xs(st.paso)).attr("x2",xs(st.paso)).attr("y1",m.t).attr("y2",CH-m.b).attr("stroke",css('--text')).attr("stroke-dasharray","3 3").attr("opacity",0.5);
+  cb.append("div").attr("class","legend").style("margin","0 0 6px").html(`<span><i style="background:${css('--s7')}"></i>Componente gigante (docentes aún conectados entre sí)</span><span><i style="background:${css('--s2')}"></i>N.º de grupos desconectados</span>`);
+  // tabla del orden de eliminación
+  const tb = d3.select("#rf-tab"); tb.html("");
+  const t = tb.append("table");
+  t.append("tr").html(`<th>Paso</th><th class="l">Docente eliminado</th><th class="l">Dpto.</th><th>Betweenness</th><th>Comp. gigante</th><th>Grupos</th>`);
+  t.append("tr").attr("class", k===0?"cur":null).html(`<td>0</td><td class="l" colspan="3"><i>Red inicial (${G.nodes.length} docentes, ${G.edges.length} conexiones)</i></td><td>${pasos[0].cg}</td><td>${pasos[0].comps}</td>`)
+    .on("click",()=>{ d3.select("#rf-slider").property("value",0); drawRobF(); }).classed("click",true);
+  pasos.slice(1).forEach(p => t.append("tr").attr("class", "click "+(p.paso===k?"cur":p.paso>k?"dim":""))
+    .on("click",()=>{ d3.select("#rf-slider").property("value",p.paso); drawRobF(); })
+    .html(`<td>${p.paso}</td><td class="l">${byId[p.id].nombre}</td><td class="l">${byId[p.id].departamento}</td><td>${fmt(p.btw)}</td><td>${p.cg}</td><td>${p.comps}</td>`));
+  if(pasos.length===1) tb.append("div").attr("class","empty").text("La red no tiene conexiones: no hay nada que atacar con estos filtros.");
+  // resumen
+  const nombres = pasos.slice(1, k+1).map(p=>shortName(byId[p.id].nombre));
+  const sin = rf.sinObras.length ? ` ${rf.sinObras.length} docente(s) del área sin obras con estos filtros no aparecen (${rf.sinObras.map(id=>shortName(byId[id].nombre)).join(", ")}).` : "";
+  d3.select("#rf-sum").html(`<b>${describeFiltro(rf.sel)}</b> · red ${rf.g==="G1"?"temática":"de coautoría"}: ${G.nodes.length} docentes y ${G.edges.length} conexiones; al inicio la componente gigante reúne a <b>${pasos[0].cg}</b> docentes.` +
+    (k ? ` Tras eliminar a <b>${nombres.join(", ")}</b>, la componente gigante baja a <b>${st.cg}</b> docente(s) y la red queda partida en <b>${st.comps}</b> grupos.` : ` Mueve el control o pulsa <b>▶ Reproducir</b> para ver el ataque paso a paso (${pasos.length-1} pasos hasta que no quedan conexiones).`) + sin);
+}
+function rfStop(){ if(rf.timer){ clearInterval(rf.timer); rf.timer = null; d3.select("#rf-play").text("▶ Reproducir"); } }
+filtroCtrl("#rf-ctrl", "rf", () => { rfStop(); drawRobF(); }, {area:"Computación"});
+d3.selectAll("#rf-graph,#rf-est").on("change", () => { rfStop(); drawRobF(); });
+d3.select("#rf-slider").on("input", () => { rfStop(); drawRobF(); });
+d3.select("#rf-play").on("click", () => {
+  if(rf.timer){ rfStop(); return; }
+  const sl = d3.select("#rf-slider"), max = +sl.attr("max");
+  if(+sl.property("value") >= max) sl.property("value", 0);
+  d3.select("#rf-play").text("❚❚ Pausa"); drawRobF();
+  rf.timer = setInterval(() => { const v = +sl.property("value"); if(v >= max){ rfStop(); return; } sl.property("value", v+1); drawRobF(); }, 1200);
+});
+
 // ---------- 7. colaboraciones ----------
 function drawCol(){
   d3.select("#c-note").html(`Pares muy similares en G1 (temático) que nunca han sido coautores. La similitud temática predice la coautoría real con ROC-AUC = <b>${fmt(D.auc.coseno)}</b> (Adamic-Adar ${fmt(D.auc.adamic_adar)}, Jaccard de vecinos ${fmt(D.auc.jaccard_vecinos)}). Haz clic en una fila para resaltar el par en la red.`);
+  const areas = new Set(d3.selectAll("#c-areas input").nodes().filter(n=>n.checked).map(n=>n.value));
+  const modo = d3.select("#c-modo").property("value"), N = +d3.select("#c-n").property("value");
+  const enSel = id => areas.has(byId[id].departamento);
+  // "dentro": ambos docentes en áreas seleccionadas; "mixto": al menos uno (nunca dos de áreas no seleccionadas)
+  const todos = D.pares.filter(p => modo==="dentro" ? enSel(p.a) && enSel(p.b) : enSel(p.a) || enSel(p.b));
+  const lista = todos.slice(0, N).map(p => ({a:p.a, b:p.b, "Docente A":byId[p.a].nombre, "Dpto. A":byId[p.a].departamento,
+    "Docente B":byId[p.b].nombre, "Dpto. B":byId[p.b].departamento, coseno:p.coseno, "Vecinos comunes G1":p.vc,
+    Interdepartamental: byId[p.a].departamento!==byId[p.b].departamento ? "Sí" : "No"}));
+  colState.lista = lista;
+  const inter = lista.filter(c=>c.Interdepartamental==="Sí").length;
+  d3.select("#c-count").html(areas.size ? `${todos.length} pares candidatos cumplen el filtro (de ${D.pares.length} con coseno ≥ 0,05); se muestran <b>${lista.length}</b>, de ellos <b>${inter}</b> interdepartamentales.` : "Selecciona al menos un área.");
   const box = d3.select("#col"); box.html(""); const t = box.append("table");
   const cols = ["#","Docente A","Dpto. A","Docente B","Dpto. B","coseno","Vecinos comunes G1","Interdepartamental"];
   t.append("tr").selectAll("th").data(cols).join("th").attr("class",(d,i)=>i>0&&i<5?"l":null).text(d=>d==="coseno"?"Coseno temático":d);
-  D.colaboraciones.forEach((c,i) => {
+  lista.forEach((c,i) => {
     const tr = t.append("tr").attr("class","click").on("click",()=>{ if(netKey()!=="G1|all") net.pos={}; d3.select("#r-graph").property("value","G1"); d3.select("#r-dep").property("value","all"); d3.select("#r-pot").property("checked",true); net.lastG="G1|all"; net.sel=c.a; go("red"); ficha(c.a); net.highlight&&net.highlight(); });
     tr.append("td").text(i+1);
     ["Docente A","Dpto. A","Docente B","Dpto. B"].forEach(k=>tr.append("td").attr("class","l").text(c[k]));
@@ -562,7 +835,10 @@ function drawCol(){
   });
 }
 
-views.red = drawNet; views.pca = drawPCA; views.exp = drawExp; views.nmi = drawNMI; views.rob = drawDegr; views.col = drawCol;
+d3.select("#c-areas").html(DEPS.map(d=>`<label><input type="checkbox" value="${d}" checked>${d}</label>`).join(""));
+d3.selectAll("#c-areas input, #c-modo, #c-n").on("change", drawCol);
+
+views.red = drawNet; views.prod = drawProd; views.pca = drawPCA; views.exp = drawExp; views.nmi = drawNMI; views.rob = () => { drawDegr(); drawRobF(); }; views.col = drawCol;
 function redrawAll(){ const v = d3.select("#nav button.on").node().dataset.v; views[v](); if(net.sel) ficha(net.sel); }
 let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { degr.g=null; redrawAll(); }, 200); });
 drawNet();

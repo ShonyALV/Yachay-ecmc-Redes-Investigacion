@@ -8,6 +8,7 @@ import json
 import math
 import pickle
 
+import networkx as nx
 import numpy as np
 import pandas as pd
 
@@ -33,6 +34,50 @@ def _limpio(x):
 
 def _records(df: pd.DataFrame) -> list[dict]:
     return _limpio(df.to_dict("records"))
+
+
+def obras_dashboard() -> list[dict]:
+    """Una entrada por obra del universo, para los filtros del dashboard (año, cuartil, afiliación).
+
+    y: año de análisis · q: cuartil SJR (Q1–Q4 o "SC" = sin cuartil) · t: tipo de contribución
+    d: [[ID docente, Yachay documentada (1/0)], ...] · k: términos temáticos (sublíneas ECMC + topics
+    de OpenAlex, con repeticiones), los mismos que usa la matriz TF-IDF de G1.
+    """
+    from .data import cargar_datos
+
+    d = cargar_datos(verbose=False)
+    pubs = d["pubs"].set_index("ID obra")
+    sub = d["ols"][["ID obra", "ID sublínea"]].dropna()
+    top = pd.read_csv(PROCESSED / "obra_topic.csv")[["ID obra", "topic"]].dropna()
+    terms: dict[str, list[str]] = {}
+    for o, s in zip(sub["ID obra"], sub["ID sublínea"]):
+        terms.setdefault(o, []).append("sub:" + str(s))
+    for o, s in zip(top["ID obra"], top["topic"]):
+        terms.setdefault(o, []).append("topic:" + str(s))
+    dps: dict[str, list] = {}
+    for o, did, y in zip(d["dp"]["ID obra"], d["dp"]["ID docente"], d["dp"]["Yachay documentada (1/0)"]):
+        dps.setdefault(o, []).append([did, int(y)])
+    out = []
+    for o, r in pubs.iterrows():
+        q = r["Cuartil SJR o referencia"]
+        out.append({"id": o, "y": int(r["Año de análisis"]),
+                    "q": q if q in ("Q1", "Q2", "Q3", "Q4") else "SC",
+                    "t": r["Tipo de contribución"], "d": dps.get(o, []), "k": terms.get(o, [])})
+    return out
+
+
+def pares_potenciales(R: dict, umbral: float = 0.05) -> list[dict]:
+    """Todos los pares de docentes que nunca fueron coautores con coseno temático ≥ umbral (G1)."""
+    ids, S = R["ids"], R["sim"]["G1"]
+    G1, Gr = R["grafos"]["G1"], R["grafos"]["G_real"]
+    out = []
+    for i, a in enumerate(ids):
+        for j in range(i + 1, len(ids)):
+            b = ids[j]
+            if S[i, j] >= umbral and not Gr.has_edge(a, b):
+                out.append({"a": a, "b": b, "coseno": S[i, j],
+                            "vc": len(list(nx.common_neighbors(G1, a, b)))})
+    return sorted(out, key=lambda p: -p["coseno"])
 
 
 def construir(R: dict) -> dict:
@@ -89,6 +134,8 @@ def construir(R: dict) -> dict:
         "nmi": {"labels": list(nmi.index), "matriz": nmi.values.tolist()},
         "robustez": rob, "ordenes": ordenes, "R": _records(R["R"]),
         "colaboraciones": _records(R["top_pares"]),
+        "pares": pares_potenciales(R),
+        "obras": obras_dashboard(),
         "auc": R["auc"],
         "estructura": _records(R["estructura"]),
     }

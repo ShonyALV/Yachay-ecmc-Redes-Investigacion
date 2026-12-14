@@ -52,6 +52,12 @@ python slides/build_slides_publico.py
 
 **Dashboard:** abre `dashboard/index.html` con doble clic (no necesita servidor; carga D3 v7.9.0 desde cdnjs). Admite enlaces directos como `index.html#rob:10:light` (vista, % eliminado y tema) o `index.html#red:D07` (ficha de un docente).
 
+Pestañas con filtros en vivo (cuartil SJR, afiliación Yachay, área), calculados en el navegador por `dashboard/analisis.js` (reproduce exactamente los grafos y el ataque de `src/graphs.py` y `src/robustness.py`):
+
+- **Producción por año** (`#prod`): obras por año apiladas por cuartil o por afiliación, indicadores, detalle por año y docentes con más obras.
+- **Robustez → ¿Quién sostiene la red de un área?**: reconstruye la red temática (G1) o de coautoría con los docentes del área y las obras filtradas, y elimina paso a paso al de mayor betweenness (botón ▶ Reproducir).
+- **Colaboraciones potenciales**: filtro por áreas; muestra solo pares dentro de las áreas elegidas o pares de esas áreas con cualquier otra (nunca dos docentes de áreas no seleccionadas).
+
 > En Windows conviene definir `PYTHONUTF8=1` si la consola muestra errores de codificación.
 
 ## Estructura del repositorio
@@ -74,7 +80,7 @@ src/
   export.py          exportación a dashboard/data.js
 notebooks/proyecto_ecmc.ipynb   análisis completo, ejecutado y comentado (secciones 1–8)
 figures/             PNG para las diapositivas (incluye capturas del dashboard)
-dashboard/           index.html + data.js (D3.js)
+dashboard/           index.html + data.js (D3.js) + analisis.js (filtros, grafos y ataques en el navegador)
 slides/              estilo.py (estilo común), build_slides.py → presentacion_ecmc.pptx/.pdf (técnica),
                      build_slides_publico.py → presentacion_ecmc_publico.pptx/.pdf (público no técnico)
 ```
